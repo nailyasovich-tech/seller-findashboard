@@ -1,36 +1,63 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Финдашборд селлера
 
-## Getting Started
+Управленческий учёт для продавца на Wildberries и Ozon: ДДС, P&L и сводка месяца.
 
-First, run the development server:
+## Что умеет
+
+- **Сводка**: выручка, чистая прибыль, рентабельность, деньги на счетах, денежный поток и сравнение с прошлым месяцем. Ниже график за 12 месяцев и разбивка по площадкам.
+- **ДДС**: статьи по месяцам, остатки на счетах, график остатка. Клик по ячейке открывает операции, из которых сложилась сумма.
+- **P&L**: выручка, комиссии, логистика, хранение, штрафы, себестоимость, реклама, расходы, налоги, прибыль. Есть фильтр по WB или Ozon.
+- **Операции**: поиск, фильтры, разноска по статьям. Можно разнести одну операцию или все операции от этого контрагента (тогда создаётся правило).
+- **Импорт**:
+  - выписка банка в формате Excel, CSV или 1С (`1CClientBankExchange`, .txt);
+  - отчёты о реализации WB и Ozon в Excel или CSV, колонки сопоставляются на экране импорта.
+
+  При повторной загрузке того же файла дубли не создаются.
+- **Справочники**: себестоимость товаров (можно загрузить Excel), статьи, правила автоматической разноски, счета и начальные остатки, резервная копия.
+
+Примеры файлов для пробы лежат в `public/samples/`.
+
+## Как считается
+
+- **ДДС** строится по банковским операциям, то есть по дате, когда пришли или ушли деньги.
+- **P&L** строится по отчётам о реализации маркетплейсов, то есть по тому, что продано и удержано. Себестоимость считается так: количество × себестоимость артикула. Операционные расходы, реклама и налоги берутся из статей ДДС, у которых указана группа P&L.
+- **Выплата WB или Ozon на расчётный счёт** считается перемещением, а не доходом. Иначе выручка посчитается дважды.
+- **Закупка товара** в P&L не входит. Товар попадает туда через себестоимость проданного.
+
+## Запуск на своём компьютере
+
+Нужен Node.js 20 или новее.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Откройте http://localhost:3000. Без настройки данные хранятся в браузере, и при первом запуске показываются демо-данные.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Деплой с облачной базой (Supabase + Vercel)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Создайте проект на [supabase.com](https://supabase.com). Откройте SQL Editor, вставьте содержимое `supabase/schema.sql` и нажмите Run.
+2. В Supabase откройте Authentication → URL Configuration и укажите адрес сайта на Vercel в полях Site URL и Redirect URLs.
+3. Загрузите репозиторий на GitHub, затем на [vercel.com](https://vercel.com) выберите New Project и импортируйте его.
+4. В Vercel добавьте переменные окружения (значения берутся в Supabase, раздел Project Settings → API):
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+5. Нажмите Deploy. Вход работает по ссылке, которая приходит на email. Каждый пользователь видит только свои данные.
 
-## Learn More
+Чтобы перенести данные из браузерной версии, откройте «Справочники → Данные». Там скачайте резервную копию и восстановите её уже в облачной версии.
 
-To learn more about Next.js, take a look at the following resources:
+## Что дальше
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Автозагрузка по API: WB (`reportDetailByPeriod`) и Ozon Seller API (`/v1/finance/accrual/*`) раз в сутки через Vercel Cron. Токены нужно хранить в переменных окружения.
+- Сток и оборачиваемость, платёжный календарь, юнит-экономика по SKU.
+- Разложить данные по отдельным таблицам Supabase, когда операций станет больше нескольких десятков тысяч.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Устройство кода
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/lib/types.ts`: модель данных.
+- `src/lib/reports.ts`: расчёт ДДС и P&L.
+- `src/lib/import/*`: разбор выписок и отчётов маркетплейсов.
+- `src/lib/store.ts`: хранение данных (localStorage или Supabase).
+- `src/lib/demo.ts`: генератор демо-данных.
+- `src/app/*`: страницы.
